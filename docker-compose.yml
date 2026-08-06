@@ -42,14 +42,15 @@ services:
       - |
         export DEBIAN_FRONTEND=noninteractive
         export DEBIAN_OLDSTABLE="true"
-        export TARGET_DIR=/home/nodeapp
+        export NODE_APP_DIR=/home/nodeapp
+        export TARGET_DIR=$${NODE_APP_DIR}
         export EXCLUDE_FILE=/config/node-exclude.txt
         export COPY_FILES="app.json"
         # run initialization
         run-script.sh timezone sync-src hostkey npm-install ready
         # run entrypoint
         CERT_DIR=/config/cert
-        cd "$${TARGET_DIR}"
+        cd "$${NODE_APP_DIR}"
         docker-entrypoint.sh node app.js \
           --ssl-key=$${CERT_DIR}/cert.key \
           --ssl-cert=$${CERT_DIR}/cert.crt-combined \

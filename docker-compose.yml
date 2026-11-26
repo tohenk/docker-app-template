@@ -7,9 +7,7 @@ services:
       - /bin/bash
       - '-c'
       - |
-        # run initialization
         run-script.sh +patch-db
-        # run entrypoint
         docker-entrypoint.sh mysqld
     volumes:
       - ./bin/run-script.sh:/usr/local/bin/run-script.sh
@@ -24,8 +22,9 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
   mongodb:
-    image: mongo:${MONGODB_VER}
+    image: mongodb/mongodb-community-server:${MONGODB_VER}-ubi9
     restart: unless-stopped
+    user: root
     volumes:
       - ./bin/run-script.sh:/usr/local/bin/run-script.sh
       - ./var/mongodb:/data/db
@@ -46,9 +45,7 @@ services:
         export TARGET_DIR=$${NODE_APP_DIR}
         export EXCLUDE_FILE=/config/node-exclude.txt
         export COPY_FILES="app.json"
-        # run initialization
         run-script.sh timezone sync-src hostkey npm-install ready
-        # run entrypoint
         CERT_DIR=/config/cert
         cd "$${NODE_APP_DIR}"
         docker-entrypoint.sh node app.js \
@@ -97,9 +94,8 @@ services:
         export TARGET_DIR=/home/www
         export EXCLUDE_FILE=/config/www-exclude.txt
         export APACHE_APP_CONF=/config/app.conf
-        # run initialization
-        run-script.sh timezone sync-src apt apache php ready +sshd
-        # run entrypoint
+        export REPLACE_ENV_FILES=/home/www/app:databases.yml,mongodb.yml,cacheable.yml
+        run-script.sh timezone sync-src replace-env apt apache php ready +sshd
         docker-php-entrypoint apache2-foreground
     expose:
       - 443
@@ -112,6 +108,13 @@ services:
       APP_DEBUG: ${APP_DEBUG}
       APP_TIMEZONE: ${APP_TIMEZONE}
       APT_MIRROR: ${APT_MIRROR}
+      CACHE_HOST: cache
+      MONGODB_HOST: mongodb
+      MONGODB_USER: ${MONGODB_USER}
+      MONGODB_PASSWORD: ${MONGODB_PASSWORD}
+      MYSQL_HOST: mysql
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     volumes:
       - ./bin/run-script.sh:/usr/local/bin/run-script.sh
       - ./config:/config
@@ -141,9 +144,7 @@ services:
       - /bin/bash
       - '-c'
       - |
-        # run initialization
         run-script.sh timezone
-        # run entrypoint
         /docker-entrypoint.sh nginx -g "daemon off;"
     environment:
       APP_TIMEZONE: ${APP_TIMEZONE}
@@ -169,16 +170,16 @@ services:
         export CRON_DIR=/cron
         export TARGET_DIR=$${CRON_DIR}
         export ENV_FILE_PATTERN=/config/cron/*.env
-        # run initialization
         run-script.sh timezone apt cron hostkey ssh mongodb-client mysql-client genenv
-        # start cron
         echo "Starting cron..."
         cron -f -L 15
     environment:
       APP_TIMEZONE: ${APP_TIMEZONE}
       APT_MIRROR: ${APT_MIRROR}
+      MONGODB_HOST: mongodb
       MONGODB_USER: ${MONGODB_USER}
       MONGODB_PASSWORD: ${MONGODB_PASSWORD}
+      MYSQL_HOST: mysql
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     volumes:
